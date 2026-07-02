@@ -215,8 +215,10 @@ struct NewRepoSheet: View {
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let chosen = url.standardizedFileURL.path
-        if !foldersStore.folders.paths.contains(chosen) {
-            foldersStore.add(chosen)
+        // `add` no-ops (returns false) if `chosen` is already covered by a
+        // watched root; only rescan when it actually became a new root. Either
+        // way it's a valid clone/create destination, so `selectedRoot` is set.
+        if foldersStore.add(chosen) {
             Task { await repoStore.rescan(folder: url, maxDepth: scanMaxDepth) }
         }
         selectedRoot = chosen

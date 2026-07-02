@@ -15,9 +15,13 @@ final class FoldersStore {
         self.folders = WatchedFolders(paths: stored)
     }
 
-    func add(_ path: String) {
-        folders.add(path)
-        persist()
+    /// Returns `true` if the watched set changed (see `WatchedFolders.add`), so
+    /// callers can skip a redundant rescan when the folder was already covered.
+    @discardableResult
+    func add(_ path: String) -> Bool {
+        let changed = folders.add(path)
+        if changed { persist() }
+        return changed
     }
 
     func remove(_ path: String) {

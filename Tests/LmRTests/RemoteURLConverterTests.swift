@@ -13,6 +13,15 @@ struct RemoteURLConverterTests {
         #expect(RemoteURLConverter.httpsURL(from: "git@github.com:owner/repo")?.absoluteString == "https://github.com/owner/repo")
     }
 
+    @Test func convertsUserlessSCPLikeShorthand() {
+        #expect(RemoteURLConverter.httpsURL(from: "github.com:owner/repo.git")?.absoluteString == "https://github.com/owner/repo")
+    }
+
+    @Test func returnsNilForLocalPathWithColonAfterSlash() {
+        // A `:` after a `/` is a path, not `host:path` — must not be scp'd.
+        #expect(RemoteURLConverter.httpsURL(from: "/Users/me/weird:name/repo.git") == nil)
+    }
+
     @Test func convertsSSHScheme() {
         #expect(RemoteURLConverter.httpsURL(from: "ssh://git@github.com/owner/repo.git")?.absoluteString == "https://github.com/owner/repo")
     }

@@ -18,7 +18,10 @@ final class RemoteAdder {
         state = .saving
 
         let result = await Task.detached(priority: .utility) {
-            await Git.run(["remote", "add", name, url], cwd: path)
+            // `--` prevents a `-`-leading name/url being parsed as an option
+            // (e.g. name `-f` would trigger an immediate fetch, url
+            // `--upload-pack=…` a command). Both fields are free-text.
+            await Git.run(["remote", "add", "--", name, url], cwd: path)
         }.value
 
         guard !Task.isCancelled else { return false }

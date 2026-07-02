@@ -20,6 +20,15 @@ final class FavoritesStore {
         return paths.contains(path)
     }
 
+    /// Drops the favorite for `path`, if any. Used to prune the stored set when
+    /// a repo is trashed or its watched folder is removed, so orphaned paths
+    /// don't linger in `UserDefaults`.
+    func remove(_ path: String) {
+        guard paths.contains(path) else { return }
+        paths.remove(path)
+        persist()
+    }
+
     func toggle(_ path: String) {
         guard !path.isEmpty else { return }
         if paths.contains(path) {

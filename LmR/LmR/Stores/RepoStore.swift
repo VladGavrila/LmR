@@ -93,11 +93,7 @@ final class RepoStore {
     private static func remoteURL(for repoRoot: URL) -> String? {
         let configURL = repoRoot.appendingPathComponent(".git/config")
         guard let text = try? String(contentsOf: configURL, encoding: .utf8) else { return nil }
-        guard let urlLineRange = text.range(of: "url = ") else { return nil }
-        let rest = text[urlLineRange.upperBound...]
-        let line = rest.prefix { $0 != "\n" && $0 != "\r" }
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty ? nil : trimmed
+        return GitConfigParser.originURL(fromConfig: text)
     }
 
     private func persist() {

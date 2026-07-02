@@ -97,6 +97,8 @@ private struct GeneralSettingsTab: View {
 private struct FoldersSettingsTab: View {
     @Environment(FoldersStore.self) private var foldersStore
     @Environment(RepoStore.self) private var repoStore
+    @Environment(FavoritesStore.self) private var favoritesStore
+    @Environment(TagsStore.self) private var tagsStore
 
     @AppStorage(AppStorageKey.scanMaxDepth.rawValue) private var scanMaxDepth: Int = 6
 
@@ -140,8 +142,18 @@ private struct FoldersSettingsTab: View {
                 Task { await repoStore.rescan(folder: URL(fileURLWithPath: path), maxDepth: scanMaxDepth) }
             }
             Button(role: .destructive) {
+                // Prune favorites/tags for the repos this folder held, so they
+                // don't linger as orphaned UserDefaults entries once the folder
+                // (and its repos) are no longer tracked.
+                let orphaned = repoStore.repos.filter {
+                    $0.normalizedPath == path || $0.normalizedPath.hasPrefix(path + "/")
+                }
                 foldersStore.remove(path)
                 repoStore.removeAll(under: URL(fileURLWithPath: path))
+                for repo in orphaned {
+                    favoritesStore.remove(repo.normalizedPath)
+                    tagsStore.remove(path: repo.normalizedPath)
+                }
             } label: {
                 Image(systemName: "minus.circle.fill")
             }
@@ -156,7 +168,7 @@ private struct FoldersSettingsTab: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        foldersStore.add(url.path)
+        guard foldersStore.add(url.path) else { return }
         Task { await repoStore.rescan(folder: url, maxDepth: scanMaxDepth) }
     }
 }

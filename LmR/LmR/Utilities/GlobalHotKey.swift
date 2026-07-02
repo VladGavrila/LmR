@@ -12,13 +12,21 @@ final class GlobalHotKey {
         return (OSType(chars[0]) << 24) | (OSType(chars[1]) << 16) | (OSType(chars[2]) << 8) | OSType(chars[3])
     }()
     private static var nextID: UInt32 = 1
-    private static var instances: [UInt32: GlobalHotKey] = [:]
+    /// Holds instances *weakly* so `deinit` can actually run — a strong map
+    /// entry would keep every `GlobalHotKey` alive forever (the only thing that
+    /// removes the entry is `deinit`, which the strong ref would prevent).
+    private static var instances: [UInt32: WeakRef] = [:]
     private static var sharedHandler: EventHandlerRef?
+
+    private final class WeakRef {
+        weak var value: GlobalHotKey?
+        init(_ value: GlobalHotKey) { self.value = value }
+    }
 
     init() {
         Self.nextID += 1
         self.id = Self.nextID
-        Self.instances[id] = self
+        Self.instances[id] = WeakRef(self)
         Self.installSharedHandlerIfNeeded()
     }
 
@@ -73,7 +81,7 @@ final class GlobalHotKey {
                     &hkID
                 )
                 guard status == noErr else { return noErr }
-                if let inst = GlobalHotKey.instances[hkID.id] {
+                if let inst = GlobalHotKey.instances[hkID.id]?.value {
                     DispatchQueue.main.async { inst.onTrigger?() }
                 }
                 return noErr

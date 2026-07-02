@@ -68,6 +68,9 @@ struct ContentView: View {
                 if case .downloading = updater.state {
                     updater.cancelDownload()
                 }
+                if case .confirmUnsigned = updater.state {
+                    updater.cancelUnsignedInstall()
+                }
                 updater.dismissTransient()
             }) { release in
                 @Bindable var binding = updater
@@ -120,6 +123,7 @@ struct ContentView: View {
         case .available(let r): return 3 &+ r.tag.hashValue
         case .downloading: return 4
         case .installing: return 5
+        case .confirmUnsigned(let r): return 7 &+ r.tag.hashValue
         case .error(let m): return 6 &+ m.hashValue
         }
     }
@@ -132,7 +136,7 @@ struct ContentView: View {
             }
         case .upToDate, .idle:
             presentedRelease = nil
-        case .checking, .downloading, .installing, .error:
+        case .checking, .downloading, .installing, .confirmUnsigned, .error:
             break
         }
     }
@@ -322,7 +326,7 @@ struct ContentView: View {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
               isDirectory.boolValue else { return }
-        foldersStore.add(url.path)
+        guard foldersStore.add(url.path) else { return }
         Task { await store.rescan(folder: url, maxDepth: scanMaxDepth) }
     }
 
@@ -336,7 +340,7 @@ struct ContentView: View {
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        foldersStore.add(url.path)
+        guard foldersStore.add(url.path) else { return }
         Task { await store.rescan(folder: url, maxDepth: scanMaxDepth) }
     }
 
@@ -474,6 +478,10 @@ struct ContentView: View {
             return
         }
         store.remove(path: url)
+        // The repo is gone for good — drop its favorite/tag so they don't
+        // linger as orphaned entries in UserDefaults.
+        favoritesStore.remove(repo.normalizedPath)
+        tagsStore.remove(path: repo.normalizedPath)
         removeEmptyParents(of: url, stoppingAt: repo.parentFolder)
     }
 

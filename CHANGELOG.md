@@ -2,6 +2,15 @@
 
 All notable changes to **LmR** ("Launch my Repo") are documented here, newest first.
 
+## [1.3.1] — 2026-07-02
+
+- **Safer auto-update.** Updates are now verified against LmR's own developer signature *before* anything is installed (previously any validly-signed bundle was accepted, and the download's quarantine flag was cleared before the check even ran). If verification fails, LmR asks before installing rather than trusting the download silently. The in-place swap during install is also now reversible — a failed update rolls back to the existing app instead of risking leaving none.
+- **Fixed:** the browser button and remote-based search now pick the `origin` remote reliably. A repo whose `.git/config` listed another remote (e.g. `upstream`) first, or used `pushurl`, could show the wrong URL.
+- **Fixed:** the browser button now also appears for SSH remotes written in the short `host:owner/repo` form (without a leading `git@`).
+- **Hardening:** clone/add-remote no longer treat a pasted value beginning with `-` as a git option, and git commands run against discovered repos can no longer be hijacked into running commands via a malicious repo's `.git/config`.
+- **Watched folders no longer nest.** Adding a folder that's already inside a watched folder is now a no-op, and adding one that *contains* watched folders absorbs them — so a repo can't be discovered under two roots at once (which could make its name/position jump around).
+- **Fixed:** a repo's favorite and color tag are now cleared when you move it to the Trash or remove its watched folder, instead of lingering indefinitely.
+
 ## [1.3.0] — 2026-06-30
 
 - **Create a new local repo.** The dialog used for cloning (⌘N / toolbar "New Repository…") now has a Clone / Create New switch — pick a destination folder and a name to `git init` a brand-new repo without leaving LmR. Repos with no commits yet show "No commits yet…" instead of git status, on both cards and rows.

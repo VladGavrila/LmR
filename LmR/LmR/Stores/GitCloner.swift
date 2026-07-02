@@ -33,7 +33,11 @@ final class GitCloner {
 
         let destination = plan.destination
         let result = await Task.detached(priority: .utility) {
-            await Git.run(["clone", "--progress", remoteURL, destination.path])
+            // `--` stops a `-`-leading pasted string being read as a git option
+            // (e.g. `--upload-pack=…`); `protocol.ext.allow=never` blocks the
+            // `ext::sh -c …` transport. A malicious "clone this" URL can't turn
+            // into command execution.
+            await Git.run(["-c", "protocol.ext.allow=never", "clone", "--progress", "--", remoteURL, destination.path])
         }.value
 
         guard !Task.isCancelled else { return }

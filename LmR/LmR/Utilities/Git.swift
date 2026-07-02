@@ -12,11 +12,19 @@ enum Git {
 
     private static let gitPath = "/usr/bin/git"
 
+    /// Hardening applied to every invocation. `core.fsmonitor=` disables the
+    /// fsmonitor-command hook, closing the "a hostile repo's `.git/config` runs
+    /// a command the moment `git status` touches it" RCE vector — LmR probes
+    /// arbitrary repos it discovers under watched folders, so this matters even
+    /// for read-only commands. Harmless for clone/init/remote add.
+    private static let safeConfigArgs = ["-c", "core.fsmonitor="]
+
     nonisolated static func run(_ args: [String], cwd: String? = nil) async -> CommandResult {
         guard FileManager.default.isExecutableFile(atPath: gitPath) else {
             return CommandResult(exitCode: -1, stdout: "", stderr: "")
         }
-        return await runProcess(executable: gitPath, arguments: (cwd.map { ["-C", $0] } ?? []) + args)
+        let arguments = safeConfigArgs + (cwd.map { ["-C", $0] } ?? []) + args
+        return await runProcess(executable: gitPath, arguments: arguments)
     }
 
     /// Not `private` so tests can exercise the pipe-draining behavior directly

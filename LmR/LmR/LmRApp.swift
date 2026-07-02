@@ -102,7 +102,7 @@ struct LmRApp: App {
     @State private var tagsStore = TagsStore()
     @State private var folderWatcher: FolderWatcher?
     @State private var hotKey = GlobalHotKey()
-    @State private var updater = UpdateChecker()
+    @State private var updater = UpdateChecker(installer: LiveUpdateInstaller())
 
     @AppStorage(AppStorageKey.scanMaxDepth.rawValue) private var scanMaxDepth: Int = 6
     @AppStorage(KeyShortcut.StorageKey.enabled) private var hotKeyEnabled: Bool = true
@@ -159,6 +159,7 @@ struct LmRApp: App {
                 .environment(repoStore)
                 .environment(foldersStore)
                 .environment(launcherAppsStore)
+                .environment(favoritesStore)
                 .environment(tagsStore)
                 .environment(updater)
         }

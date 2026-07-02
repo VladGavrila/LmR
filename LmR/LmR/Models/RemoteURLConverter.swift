@@ -28,12 +28,22 @@ enum RemoteURLConverter {
     }
 
     /// Handles the scp-like shorthand `[user@]host:path` (no `scheme://`), e.g.
-    /// `git@github.com:owner/repo.git`.
+    /// `git@github.com:owner/repo.git` or the userless `github.com:owner/repo.git`.
+    /// Mirrors git's own rule: a string with no `scheme://` is scp syntax when a
+    /// `:` appears before any `/` (so a local path like `/a/b` or `./x:y` isn't
+    /// mistaken for a remote).
     private static func httpsURLFromSCPLikeSyntax(_ string: String) -> URL? {
         guard !string.contains("://") else { return nil }
-        guard let atIndex = string.firstIndex(of: "@") else { return nil }
-        let afterAt = string[string.index(after: atIndex)...]
+        // Strip an optional `user@` prefix, then treat the rest as `host:path`.
+        let afterAt: Substring
+        if let atIndex = string.firstIndex(of: "@") {
+            afterAt = string[string.index(after: atIndex)...]
+        } else {
+            afterAt = string[...]
+        }
         guard let colonIndex = afterAt.firstIndex(of: ":") else { return nil }
+        // A slash before the colon means this is a path, not `host:path`.
+        if let slashIndex = afterAt.firstIndex(of: "/"), slashIndex < colonIndex { return nil }
         let host = afterAt[..<colonIndex]
         let path = afterAt[afterAt.index(after: colonIndex)...]
         guard !host.isEmpty, !path.isEmpty else { return nil }

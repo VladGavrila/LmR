@@ -40,4 +40,32 @@ struct FoldersStoreTests {
         folders.add("/tmp/a")
         #expect(folders.paths == ["/tmp/b", "/tmp/a"])
     }
+
+    @Test func rejectsPathInsideExistingRoot() {
+        var folders = WatchedFolders(paths: ["/tmp/src"])
+        let added = folders.add("/tmp/src/work")
+        #expect(added == false)
+        #expect(folders.paths == ["/tmp/src"])
+    }
+
+    @Test func absorbsExistingRootsUnderNewBroaderRoot() {
+        var folders = WatchedFolders(paths: ["/tmp/src/a", "/tmp/src/b", "/tmp/other"])
+        let added = folders.add("/tmp/src")
+        #expect(added == true)
+        #expect(folders.paths == ["/tmp/other", "/tmp/src"])
+    }
+
+    @Test func siblingPrefixIsNotTreatedAsNested() {
+        // "/tmp/src2" must not count as inside "/tmp/src".
+        var folders = WatchedFolders(paths: ["/tmp/src"])
+        let added = folders.add("/tmp/src2")
+        #expect(added == true)
+        #expect(folders.paths == ["/tmp/src", "/tmp/src2"])
+    }
+
+    @Test func addReturnsTrueWhenChangedFalseWhenNot() {
+        var folders = WatchedFolders()
+        #expect(folders.add("/tmp/src") == true)
+        #expect(folders.add("/tmp/src") == false)
+    }
 }

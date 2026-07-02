@@ -21,6 +21,7 @@ let package = Package(
                 "WatchedFolders.swift",
                 "GitStatusParser.swift",
                 "RemoteURLConverter.swift",
+                "GitConfigParser.swift",
                 "RepoDisplayNames.swift",
                 "RepoSearchScorer.swift",
                 "ClonePathPlanner.swift",
@@ -31,8 +32,9 @@ let package = Package(
         ),
         .target(
             name: "LmRUtilities",
+            dependencies: ["LmRModels"],
             path: "LmR/LmR/Utilities",
-            sources: ["SemanticVersion.swift", "Git.swift"]
+            sources: ["SemanticVersion.swift", "Git.swift", "UpdateInstalling.swift", "UpdateChecker.swift"]
         ),
         .target(
             name: "LmRStores",
