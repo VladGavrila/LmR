@@ -113,6 +113,12 @@ struct ContentView: View {
                     Task { await gitStatusCache.runProbe(for: repo) }
                 }
             }
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(15))
+                    await gitStatusCache.retryStalled(among: store.repos)
+                }
+            }
     }
 
     private var updateStateMarker: Int {

@@ -27,6 +27,9 @@ struct GitStatusInfo: Equatable {
 @Observable
 final class GitStatusCache {
     private var statuses: [String: GitStatusInfo] = [:]
+    /// When each repo currently in `.checking` entered that state, so
+    /// `retryStalled` can tell an in-flight probe from an orphaned one.
+    private var checkingStartedAt: [String: Date] = [:]
     private(set) var epoch: Int = 0
     private let probe: @Sendable (String) async -> GitStatusInfo
 
@@ -48,6 +51,7 @@ final class GitStatusCache {
     /// re-checks every repo instead of skipping ones with a cached value.
     func clear() {
         statuses.removeAll()
+        checkingStartedAt.removeAll()
         epoch &+= 1
     }
 
@@ -65,6 +69,7 @@ final class GitStatusCache {
         let path = repo.normalizedPath
         guard statuses[path] == nil else { return }
         statuses[path] = GitStatusInfo(state: .checking)
+        checkingStartedAt[path] = Date()
 
         let startEpoch = epoch
         let probeFn = probe
@@ -74,6 +79,38 @@ final class GitStatusCache {
 
         guard !Task.isCancelled, epoch == startEpoch else { return }
         statuses[path] = result
+        checkingStartedAt[path] = nil
+    }
+
+    /// Test-only seam for simulating a probe that's been `.checking` since
+    /// some point in the past, without waiting `staleAfter` in real time.
+    func seedStaleChecking(path: String, startedAt: Date) {
+        statuses[path] = GitStatusInfo(state: .checking)
+        checkingStartedAt[path] = startedAt
+    }
+
+    /// Re-probes any repo that never got a result: one whose entry is still
+    /// missing (e.g. its fleet `Task` never ran) or that's been stuck in
+    /// `.checking` longer than `staleAfter` (e.g. an orphaned probe task from
+    /// a launch-time burst). Outside of the user hitting Refresh, `epoch`
+    /// never changes, so without this sweep a single stalled probe would stay
+    /// gray for the rest of the session — call this periodically from the UI.
+    func retryStalled(among repos: [GitRepo], staleAfter: TimeInterval = 15) async {
+        let now = Date()
+        for repo in repos {
+            let path = repo.normalizedPath
+            switch statuses[path]?.state {
+            case nil:
+                await runProbe(for: repo)
+            case .checking:
+                guard let startedAt = checkingStartedAt[path], now.timeIntervalSince(startedAt) > staleAfter else { continue }
+                statuses[path] = nil
+                checkingStartedAt[path] = nil
+                await runProbe(for: repo)
+            default:
+                continue
+            }
+        }
     }
 
     nonisolated static func defaultProbe(path: String) async -> GitStatusInfo {

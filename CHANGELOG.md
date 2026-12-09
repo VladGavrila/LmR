@@ -2,6 +2,11 @@
 
 All notable changes to **LmR** ("Launch my Repo") are documented here, newest first.
 
+## [1.3.2] — 2026-12-08
+
+- **Fixed:** a second main window could appear if the Dock icon (or another way to bring the window forward) was triggered more than once in quick succession before the first window finished opening.
+- **Fixed:** a repo's git status badge could stay gray for the rest of the session if its probe never started or got orphaned (e.g. a burst of probes at launch) — stalled checks are now detected and retried automatically.
+
 ## [1.3.1] — 2026-07-02
 
 - **Safer auto-update.** Updates are now verified against LmR's own developer signature *before* anything is installed (previously any validly-signed bundle was accepted, and the download's quarantine flag was cleared before the check even ran). If verification fails, LmR asks before installing rather than trusting the download silently. The in-place swap during install is also now reversible — a failed update rolls back to the existing app instead of risking leaving none.

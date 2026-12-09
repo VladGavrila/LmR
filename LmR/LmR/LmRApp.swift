@@ -38,10 +38,22 @@ final class MainWindowCloseGuard: NSObject, NSWindowDelegate {
     private static var guards: [MainWindowCloseGuard] = []
     private static weak var trackedWindow: NSWindow?
 
+    /// `surfaceMainWindow()` is reached from several independent triggers (Dock
+    /// reopen, the menu-bar item, Dock drag-and-drop, "Check for Updates…", "New
+    /// Repository…"), and `openWindow(id:)` doesn't create the window
+    /// synchronously — `install(on:)` only runs a tick later, once ContentView's
+    /// `onAppear` fires. Two triggers landing in that gap (e.g. impatiently
+    /// clicking the Dock icon twice while the app is slow to launch) would each
+    /// see no tracked window yet and both call `openWindow`, producing a second
+    /// window for the same id. This flag makes that window-open a no-op while
+    /// one is already in flight.
+    private static var isOpeningMainWindow = false
+
     private weak var forwardingDelegate: NSWindowDelegate?
 
     static func install(on window: NSWindow) {
         trackedWindow = window
+        isOpeningMainWindow = false
         guard !(window.delegate is MainWindowCloseGuard) else { return }
         let guardDelegate = MainWindowCloseGuard()
         guardDelegate.forwardingDelegate = window.delegate
@@ -69,7 +81,8 @@ final class MainWindowCloseGuard: NSObject, NSWindowDelegate {
         if let mainWindow {
             if mainWindow.isMiniaturized { mainWindow.deminiaturize(nil) }
             mainWindow.makeKeyAndOrderFront(nil)
-        } else {
+        } else if !isOpeningMainWindow {
+            isOpeningMainWindow = true
             MainWindowOpener.open?()
         }
     }

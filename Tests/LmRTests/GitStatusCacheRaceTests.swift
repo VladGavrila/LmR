@@ -76,4 +76,43 @@ struct GitStatusCacheRaceTests {
 
         #expect(cache.status(for: repo.normalizedPath).branch == "fresh")
     }
+
+    /// Outside of the user hitting Refresh, nothing ever bumps `epoch` — so a
+    /// probe that's missing entirely (its fleet `Task` never ran) or stuck in
+    /// `.checking` past `staleAfter` (an orphaned probe) would stay gray for
+    /// the rest of the session without this sweep.
+    @Test func retryStalledRetriesMissingAndStaleCheckingButNotFreshOrResolved() async {
+        let missing = GitRepo(name: "missing", url: URL(fileURLWithPath: "/tmp/missing"), parentFolder: URL(fileURLWithPath: "/tmp"))
+        let staleChecking = GitRepo(name: "stale", url: URL(fileURLWithPath: "/tmp/stale"), parentFolder: URL(fileURLWithPath: "/tmp"))
+        let freshChecking = GitRepo(name: "fresh", url: URL(fileURLWithPath: "/tmp/fresh"), parentFolder: URL(fileURLWithPath: "/tmp"))
+        let resolved = GitRepo(name: "resolved", url: URL(fileURLWithPath: "/tmp/resolved"), parentFolder: URL(fileURLWithPath: "/tmp"))
+
+        let neverReturns = DispatchSemaphore(value: 0)
+        let cache = GitStatusCache(probe: { path async in
+            if path == freshChecking.normalizedPath {
+                _ = await self.wait(neverReturns, timeout: .now() + 2)
+            }
+            return GitStatusInfo(branch: "probed", state: .clean)
+        })
+
+        // `resolved` already has a real result; `freshChecking` is in-flight
+        // (its detached probe never returns during this test); `staleChecking`
+        // is seeded to look like it's been checking for a while.
+        await cache.runProbe(for: resolved)
+        let freshTask = Task { await cache.runProbe(for: freshChecking) }
+        while cache.status(for: freshChecking.normalizedPath).state != .checking {
+            await Task.yield()
+        }
+        cache.seedStaleChecking(path: staleChecking.normalizedPath, startedAt: Date().addingTimeInterval(-30))
+
+        await cache.retryStalled(among: [missing, staleChecking, freshChecking, resolved], staleAfter: 15)
+
+        #expect(cache.status(for: missing.normalizedPath).state == .clean)
+        #expect(cache.status(for: staleChecking.normalizedPath).state == .clean)
+        #expect(cache.status(for: freshChecking.normalizedPath).state == .checking)
+        #expect(cache.status(for: resolved.normalizedPath).branch == "probed")
+
+        neverReturns.signal()
+        await freshTask.value
+    }
 }
